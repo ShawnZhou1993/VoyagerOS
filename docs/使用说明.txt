@@ -9,7 +9,7 @@
 
   1. 机型是 Kindle Voyage（第 7 代，Wario 平台，代号 icewine）
   2. 原厂固件版本是 5.13.6
-  3. 已经越狱，并且装好了 KUAL 和 MRPI
+  3. 已经越狱并安装支持 sh_integration 的 Universal Hotfix（让书库能识别并点击运行 documents/ 下的 .sh 脚本；不强制要求安装 KUAL 或 MRPI）。如果拷入 VoyagerOS.sh 后书库不显示入口，请先安装或重新运行一次新版 Universal Hotfix。
 
 其它机型、其它固件版本没有做过任何验证。
 
@@ -24,11 +24,8 @@
   balanced  每 12 页全刷一次   兼顾清晰度与残影，适合长时间精读
 
 三个版本的包是各自独立打包的，不会混在一起，装错会被构建检查拦下。
-下载地址在 GitHub Actions 的 run #24 页面，artifact 名称是：
 
-  voyageros-v0.1-kv5136-ultra
-  voyageros-v0.1-kv5136-fast        ← 推荐
-  voyageros-v0.1-kv5136-balanced
+从 [Releases](https://github.com/ShawnZhou1993/VoyagerOS/releases/latest) 页面下载对应版本的压缩包（`voyageros-v0.1-kv5136-ultra.zip` / `-fast.zip` / `-balanced.zip`），解压到电脑上。
 
 解压后每个包里有 4 个文件：
 
