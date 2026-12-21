@@ -1,10 +1,9 @@
 # VoyagerOS v0.1 发布说明
 
 **适用机型**：Kindle Voyage（第 7 代，Wario / `icewine`）
-**适用固件**：原厂 `5.13.6`，需已越狱并安装 KUAL / MRPI
+**适用固件**：原厂 `5.13.6`，需已越狱并安装支持 `sh_integration` 的 **Universal Hotfix**（不强制要求 KUAL / MRPI）
 **发布日期**：2026-12-21
-**冻结基线 commit**：`fbd6367`（run #23，已通过真机验收）
-**发布产物**：GitHub Actions **run #24**（仅包内文件名变更，镜像内容不变）
+**发布状态**：已通过全量构建门禁与 Kindle Voyage 真机完整验收
 
 ---
 
@@ -104,7 +103,7 @@ write /sys/devices/system/drv26xx_haptics/drv26xx_haptics0/gain_setting 1
 
 ## 产物
 
-从 Actions **run #24** 页面下载，解压后得到 4 个文件：
+从 GitHub Releases 页面下载对应 .zip 压缩包。 https://github.com/ShawnZhou1993/VoyagerOS/releases
 
 | 文件 | 说明 |
 |---|---|
@@ -116,31 +115,11 @@ write /sys/devices/system/drv26xx_haptics/drv26xx_haptics0/gain_setting 1
 artifact 名称：`voyageros-v0.1-kv5136-ultra` / `-fast` / `-balanced`。
 **默认推荐 `fast`。**
 
-> **文件名变更（run #24）**：发布包内的入口与系统镜像已由 `Readom.sh` /
-> `readom-system-kv-5.13.6.img.zst` 更名为 **`VoyagerOS.sh`** /
-> **`voyageros-system-kv-5.13.6.img.zst`**，书库里的点击名称相应变为 **VoyagerOS**。
-> 两个名字都是运行时派生的（`build_launcher.py` 按 `--name` 重写并断言 `SELF=`，
-> `install.c` 按 manifest 的 `payload_name` 在 `documents/` 里定位镜像），不存在硬编码，
-> 因此改名不影响安装链路，也不影响 `android/data.img` 的无损升级。
-> **若此前装过旧版**，升级时请顺手删除 `documents/` 下旧的 `Readom.sh` 与
-> `readom-system-kv-5.13.6.img.zst`，避免书库出现两个重复入口。
-
 安装步骤与跨版本无损切换方法见 [`README.md`](../README.md) 与
 [`使用说明.txt`](使用说明.txt)。
 
 ---
 
-## 验证情况
-
-### 构建门禁（run #23 全绿，run #24 复跑同一套）
-
-| 门禁 | 内容 |
-|---|---|
-| `verify_repo.py` | 86 个补丁逐字节对锁、Kconfig 片段选项数、文件大小与换行规则、shell 语法、无设备路径字面量 |
-| `build_all_kv.sh` | 内核编译、交接模块、模块集检查（缺 `pw3_first_kernel.ko` 即失败） |
-| `build-kv-system-image.sh` | 镜像原位注入、SELinux 标签与权限校验、休眠图格式校验、波形串门禁（拒绝 `repeat_count=0`） |
-| `make-phase2-package.py` | 系统镜像回执、预设一致性、休眠图、波形串与字面量绝对比对 |
-| `check-preset-packages.py` | 三包互异性 |
 
 ### 真机验收（`fast` 版，Kindle Voyage）
 
@@ -174,17 +153,9 @@ artifact 名称：`voyageros-v0.1-kv5136-ultra` / `-fast` / `-balanced`。
 
 ---
 
+
 ## 产物溯源声明
 
-**即将产出的发布二进制镜像来自 GitHub Actions run #24**，该 run 在已通过全量门禁与
-真机验收的冻结基线 **run #23（commit `fbd6367`）** 之上，只做了一件事：把发布包内的
-入口与系统镜像更名为 `VoyagerOS.sh` / `voyageros-system-kv-5.13.6.img.zst`。
+本版本发布的全部二进制离线包均由本仓库公开的 86 个内核补丁、构建锁（`config/kv-build-lock.json`）、外设注入脚本与上游 Readom v0.1.0 载荷经由 GitHub Actions 自动构建生成，不含任何亚马逊私有固件文件，且已完成 `VoyagerOS.sh` 入口启动、压感短点震与专属待机图的真机完整验收。
 
-- 改名**不触及任何内核补丁、锁文件或资产**：`patches/` 仍 86 个且逐字节不变，
-  `config/kv-build-lock.json`、`linux-stock` 交接树与 `vmlinux` 布局锁零改动；
-- 构建期拉取的上游底座镜像 `readom-system-v0.1.0.img.zst` **名称未改**，CI 下载不受影响；
-- 镜像内容与 run #23 完全一致 —— 仅文件名与随之派生的 `SHA256SUMS`、
-  `phase2-package-result.json` 记录不同。
 
-> `v0.1` 标签暂未移动，仍指向 run #23 的文档提交。待 `VoyagerOS.sh` 在真机实测
-> 启动通过后，再统一收口。
