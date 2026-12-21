@@ -1,5 +1,5 @@
 # VoyagerOS v0.1 — Kindle Voyage 5.13.6
-
+[中文](README.md) | [English](README_EN.md)
 把一台越狱过的 Kindle Voyage 变成一台 Android 8.1 墨水屏阅读设备。本仓库是它的
 **云端构建仓**：一条 GitHub Actions 工作流从官方 GPL 内核源码和上游 Readom 载荷出发，
 编译内核、注入本移植的模块与外设配置，并产出三套可直接安装的离线系统包。
