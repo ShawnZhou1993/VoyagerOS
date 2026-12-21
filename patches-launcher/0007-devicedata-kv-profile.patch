@@ -1,0 +1,82 @@
+diff --git a/boot/devicedata/devicedata.c b/boot/devicedata/devicedata.c
+diff --git a/boot/devicedata/devicedata.h b/boot/devicedata/devicedata.h
+diff --git a/boot/launcher/helper.c b/boot/launcher/helper.c
+index 33eb1c4..72d3bf3 100644
+--- a/boot/devicedata/devicedata.c
++++ b/boot/devicedata/devicedata.c
+@@ -24,6 +24,34 @@ const struct dd_profile dd_pw3_5_16_2_1_1 = {
+     "#8 PREEMPT Tue Aug 1 12:49:59 UTC 2023",
+ };
+ 
++/* Kindle Voyage, stock firmware 5.13.6. Only the kernel build string differs
++ * from the PW3 profile, and that is the field that makes this gate the KV
++ * gate: dd_device_matches() reads /proc/version and requires
++ * profile->kernel_version to be a substring of it, so a Paperwhite 3 -- whose
++ * stock kernel is "#8 PREEMPT Tue Aug 1 12:49:59 UTC 2023" -- is refused
++ * before anything is written to its storage, and a Voyage is refused by the
++ * PW3 profile the same way. The value is the one KV_Readom_Probe_v4.sh read
++ * from the device's own /proc/version (01_identity.txt) and the one
++ * handoff_compile_check/voyage-5.13.6.json records as stock_kernel_version.
++ *
++ * The stock command line is the same 97 bytes the probe measured and the
++ * kernel release is the same 3.0.35-lab126; both were read from the device.
++ *
++ * The user FAT mount point and the two Wi-Fi paths were NOT read from a
++ * Voyage: the v4 probe captures neither /proc/mounts nor the ath6kl
++ * calibration paths. They stay at the PW3 values, which is what this port's
++ * evidence supports and no more. A wrong value there is refused by name
++ * (device_archive), never silently applied, and it is the first thing to check
++ * if a Voyage stops at the device-data stage. */
++const struct dd_profile dd_kv_5_13_6 = {
++    "log_pos_goal=0x8fff0000 console=ttymxc0,115200 ro ip=off quiet video=mxcepdcfb:E60,bpp=8,x_mem=3M",
++    "/mnt/base-us",
++    "/opt/ar6k/target/AR6003/hw2.1.1/bin/AR6003_wfo_calfile.bin",
++    "/opt/ar6k/target/AR6003/hw2.1.1/bin/fw-4.bin",
++    "3.0.35-lab126",
++    "#2 PREEMPT Thu Apr 8 09:39:57 UTC 2021",
++};
++
+ void dd_free(struct dd_buf *b) { free(b->data); b->data = NULL; b->size = b->cap = 0; }
+ 
+ static int fail(struct dd_why *why, const char *format, ...) {
+diff --git a/boot/devicedata/devicedata.h b/boot/devicedata/devicedata.h
+index 3ddf58a..9327051 100644
+--- a/boot/devicedata/devicedata.h
++++ b/boot/devicedata/devicedata.h
+@@ -42,6 +42,8 @@ struct dd_profile {
+     const char *kernel_version;  /* uname -v: the build number, date and time */
+ };
+ extern const struct dd_profile dd_pw3_5_16_2_1_1;
++/* The Kindle Voyage port's own profile; see devicedata.c. */
++extern const struct dd_profile dd_kv_5_13_6;
+ 
+ /* What the build fixes. */
+ struct dd_build {
+diff --git a/boot/launcher/helper.c b/boot/launcher/helper.c
+index 45196e4..44c143f 100644
+--- a/boot/launcher/helper.c
++++ b/boot/launcher/helper.c
+@@ -534,7 +534,7 @@ static void install_prepare(void) {
+      * that a Kindle this release cannot be installed on is told so rather than
+      * having a lock file left on its user store. */
+     struct dd_why why = {{0}, 0};
+-    if (dd_device_matches("/", &dd_pw3_5_16_2_1_1, &why)) {
++    if (dd_device_matches("/", &dd_kv_5_13_6, &why)) {
+         fprintf(stderr, "PW3_DEVICE_DATA %s\n", why.text);
+         stop_now(why.other_device ? PW3_SCREEN_E101 : PW3_SCREEN_STOPPED);
+     }
+@@ -746,12 +746,12 @@ int main(int argc, char **argv) {
+      * then the ATAGs that name the whole initramfs. */
+     static const struct dd_build build = {BUILD_CMDLINE, BUILD_PREINIT_CONF, BUILD_DATA_PATH, BUILD_DATA_SIZE};
+     struct dd_buf archive = {0}, atags = {0}; struct dd_why why = {{0}, 0};
+-    if (dd_archive("/", &dd_pw3_5_16_2_1_1, &build, &archive, &why)) { device_data_failed(&why, "device_archive"); }
++    if (dd_archive("/", &dd_kv_5_13_6, &build, &archive, &why)) { device_data_failed(&why, "device_archive"); }
+     static const unsigned char zeros[4];
+     const uint32_t padding = (4u - PUBLIC_INITRAMFS_BYTES % 4u) % 4u;
+     require(archive.size <= 16u << 20, "device_archive_size");
+     const uint32_t initramfs_bytes = PUBLIC_INITRAMFS_BYTES + padding + (uint32_t)archive.size;
+-    if (dd_atags("/", &dd_pw3_5_16_2_1_1, BUILD_CMDLINE, INITRD_START, initramfs_bytes, &atags, &why)) { device_data_failed(&why, "device_atags"); }
++    if (dd_atags("/", &dd_kv_5_13_6, BUILD_CMDLINE, INITRD_START, initramfs_bytes, &atags, &why)) { device_data_failed(&why, "device_atags"); }
+     const struct piece slots[PWS_SLOTS][3] = {
+         {{kernel_payload, KERNEL_BYTES}},
+         {{atags.data, (uint32_t)atags.size}},

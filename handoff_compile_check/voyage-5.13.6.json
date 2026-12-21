@@ -1,0 +1,146 @@
+{
+  "description": "Kindle Voyage (Wario, machine 4091) on stock firmware 5.13.6: the stock kernel the handoff module loads into, and the physical plan of the jump. OFFICIAL: every firmware-derived field is filled from the probe v4 device return of 2026-12-16.",
+  "supported_zh": "Kindle Voyage（第 7 代，2014 年款，机身背面型号 NM460GZ），固件 5.13.6",
+  "supported_en": "Kindle Voyage (7th generation, 2014; model NM460GZ on the back), firmware 5.13.6",
+  "supported_why": "what the E101 screen tells someone whose Kindle this build refuses (installer/screens/render_screens.py). Amazon's own name for the model, and the firmware because the handover runs that kernel's own code.",
+  "module_profile": 1,
+  "machine": 4091,
+  "boot_ram_base": "0x80000000",
+  "identity_limit": "0xbf000000",
+  "identity_limit_why": "the upper bound of the one-to-one region of the page table the handoff runs under. KV 5.13.6's own imx60_wario_defconfig has CONFIG_VMSPLIT_3G=y and CONFIG_PAGE_OFFSET=0xC0000000, the same 3G/1G split as PW3, so TASK_SIZE is 0xbf000000 and PAGE_OFFSET (0xC0000000) differs from PHYS_OFFSET (0x80000000): lowmem is not an identity mapping and the module still has to build the window. Confirmed on the device: 01_identity.txt carries CONFIG_VMSPLIT_3G=y and CONFIG_PAGE_OFFSET=0xC0000000.",
+  "cmdline_base": "log_pos_goal=0x8fff0000 console=ttymxc0,115200 ro ip=off quiet video=mxcepdcfb:E60,bpp=8,x_mem=3M",
+  "cmdline_base_why": "the device's own /proc/cmdline with root= and rootwait removed (devicedata.c:241-248 checks the running system's against it). Measured on the device, 97 bytes, byte-identical to the PW3 profile's value.",
+  "stock_kernel_release": "3.0.35-lab126",
+  "stock_kernel_version": "#2 PREEMPT Thu Apr 8 09:39:57 UTC 2021",
+  "stock_kernel_why": "the stock kernel this firmware ships, as /proc/version and uname report it on the device. The handover runs that kernel's own pm_test_show and L2 cache functions and checks their bodies against stock_functions, so another build of it cannot be used; devicedata.c refuses it as another firmware and the screen says so (E101). This is the kernel the module loads INTO -- PreInit runs later, under the new Android kernel, whose release is 3.0.35-lab126-voyage-android81 (cloud_build_repo/config/models/voyage.config:30).",
+  "ram": [
+    [
+      "0x80000000",
+      "0x20000000"
+    ]
+  ],
+  "forbidden": [
+    [
+      "0x88000000",
+      "0x18000000"
+    ]
+  ],
+  "forbidden_why": "payload destinations stay in the low 128 MiB, below anything the stock system may still have in use above it. The device reports one System RAM bank at 0x80000000 of 0x20000000, so the forbidden window covers everything above the low 128 MiB of that bank.",
+  "atag_kinds": [
+    "0x54410001",
+    "0x54410002",
+    "0x54410007",
+    "0x54410009",
+    "0x5441000b",
+    "0x5441000d",
+    "0x5441000f",
+    "0x54420005"
+  ],
+  "atag_kinds_why": "the eight kinds boot/devicedata/devicedata.c dd_atags() emits on the device from /proc/board_id, /proc/mac_addr, /proc/bootmode, /proc/cmdline, /proc/cpuinfo and /proc/iomem. handoff/stage.c:282 checks that list against target_atag_kinds. The ATAG page in memory is NOT the source: CONFIG_ATAGS_PROC depends on KEXEC, which this kernel has off, so save_atags() is an empty function and the page is not reserved. Probe v4 confirmed all six inputs on the device (17_gate_c_dd_atags.txt, gate_c_dd_atags_inputs=READY).",
+  "device_archive_max": 12582912,
+  "footprint_profile": "pw3",
+  "module_kernel_source": "/home/builder/pw3-build/linux-stock",
+  "module_kernel_output": "/home/builder/pw3-build/out-stock",
+  "module_kernel_vermagic": "3.0.35-lab126 preempt mod_unload ARMv7 p2v8 ",
+  "module_kernel_vermagic_why": "the string the running stock kernel compares the module's .modinfo vermagic against, byte for byte, trailing space included. kernel/module.c's check_modinfo() calls same_magic(), which is a plain strcmp() when CONFIG_MODVERSIONS is off -- and imx60_wario_defconfig has it off -- so one differing character is -ENOEXEC, and -ENOEXEC is returned before module_init runs at all. A module built against the Android tree is stamped 3.0.35-lab126-voyage-android81 and is refused by the stock kernel with the device's own words: \"pw3_first_kernel: version magic '...-voyage-android81 ...' should be '3.0.35-lab126 preempt mod_unload ARMv7 p2v8 '\". This profile therefore points the module build at the stock tree, which is the same archive and the same defconfig with no functional patch applied.",
+  "stock_functions": {
+    "pm_test_show": {
+      "bytes": 124,
+      "sha256": "71025c707238a74117fc7a7065546f17efa057bb3084f17bdfe048d878543074"
+    },
+    "l2x0_flush_all": {
+      "bytes": 116,
+      "sha256": "5879a00e18ecd63fcb974d2a93a3d193092213037d2a10cb64a381a8f7350131"
+    },
+    "l2x0_disable": {
+      "bytes": 124,
+      "sha256": "2fb38c26df26f978137ab7e84c60f57af8ff41e25170af0a6dc09be17e0dd9f9"
+    },
+    "l2x0_inv_all": {
+      "bytes": 152,
+      "sha256": "b38adb741635cfd2ddf38549cbf23c1d7246073b403528539335d72d2fe3368a"
+    }
+  },
+  "stock_functions_source": "function bodies of the stock 5.13.6 kernel, read from the running kernel's own memory by KV_Readom_Probe_v4.sh (backend=kmem, primitive=hexdump, self-proved by the 12-byte string at __kstrtab_outer_cache); only their sizes and hashes are kept. Lengths come from the distance to the next text symbol in /proc/kallsyms, which is how the upstream PW3 profile was filled.",
+  "_schema": "kv-readom-phase2-official-profile-v1",
+  "_status": "official. Every field is either read from the KV 5.13.6 source tree or measured on the device by KV_Readom_Probe_v4.sh on 2026-12-16. The four stock_functions were re-hashed from the returned function-body dumps by _stage2_tools/promote_voyage_profile.py before being written here. Only lengths and hashes are kept; the dumps themselves stay on the device and on the workstation.",
+  "_provenance": {
+    "machine": {
+      "class": "device-measured",
+      "evidence": "06_machine_arch_type.txt value=4091; arch/arm/tools/mach-types: mx6sl_wario MACH_MX6SL_WARIO MX6SL_WARIO 4091",
+      "verify_with_live_probe": false
+    },
+    "boot_ram_base": {
+      "class": "device-measured",
+      "evidence": "17_gate_c_dd_atags.txt iomem_first_bank_start=0x80000000; arch/arm/plat-mxc/include/mach/memory.h:26 MX6SL_PHYS_OFFSET",
+      "verify_with_live_probe": false
+    },
+    "identity_limit": {
+      "class": "device-measured",
+      "evidence": "01_identity.txt kernel config hints: CONFIG_VMSPLIT_3G=y, CONFIG_PAGE_OFFSET=0xC0000000",
+      "verify_with_live_probe": false
+    },
+    "stock_kernel_release": {
+      "class": "device-measured",
+      "evidence": "01_identity.txt [uname] Linux 3.0.35-lab126 armv7l",
+      "verify_with_live_probe": false
+    },
+    "stock_kernel_version": {
+      "class": "device-measured",
+      "evidence": "01_identity.txt [proc/version verbatim] ... #2 PREEMPT Thu Apr 8 09:39:57 UTC 2021",
+      "verify_with_live_probe": false
+    },
+    "cmdline_base": {
+      "class": "device-measured",
+      "evidence": "17_gate_c_dd_atags.txt stock_cmdline_text, 97 bytes, sha256 e12175b503327d8c983959890fa3d8a32785f65e6163b92f069e06f75399e442",
+      "verify_with_live_probe": false
+    },
+    "ram": {
+      "class": "device-measured",
+      "evidence": "17_gate_c_dd_atags.txt iomem_bank_0 start=0x80000000 size=0x20000000 (512 MiB)",
+      "verify_with_live_probe": false
+    },
+    "forbidden": {
+      "class": "handoff-protocol",
+      "evidence": "the handoff's own rule that payload destinations stay in the low 128 MiB of the same physical window; now checked against a measured 512 MiB single bank",
+      "verify_with_live_probe": false
+    },
+    "atag_kinds": {
+      "class": "handoff-protocol",
+      "evidence": "the ATAG kinds dd_atags() emits; a contract of the handoff. Probe v4 confirmed the six inputs that produce them on the device",
+      "verify_with_live_probe": false
+    },
+    "device_archive_max": {
+      "class": "handoff-protocol",
+      "evidence": "the module's limit on the device archive it will accept; a contract of the handoff, not a measurement of this device",
+      "verify_with_live_probe": false
+    },
+    "stock_functions": {
+      "class": "device-measured",
+      "evidence": "04_stock_functions.txt plus a re-hash of the returned function-body dumps; reader backend=kmem primitive=hexdump, self-proved by the 12-byte outer_cache\\0 at __kstrtab_outer_cache",
+      "verify_with_live_probe": false
+    },
+    "footprint_profile": {
+      "class": "tool-constraint",
+      "evidence": "boot/handoff/derive_kernel_footprint.py accepts only pw3 and vexpress; KV is the same Wario platform (base 0x80000000, _stext 0xc0008000, machine 4091), so the profile stays pw3",
+      "verify_with_live_probe": false
+    },
+    "module_kernel_source": {
+      "class": "build-path",
+      "evidence": "scripts/ensure-arm-musl.sh [toolchain 5/6] links /home/builder/pw3-build/linux-stock to the second tree scripts/build_all_kv.sh unpacks at build/linux-stock: the same GPL archive and the same imx60_wario_defconfig, with only patches/0001-timeconst-current-perl.patch and patches/android-core/0490-kbuild-gnu-make-hash-escape.patch applied. Both are host-side build tooling -- a Perl script and a make fragment -- so neither can move a struct layout, a symbol name, or the vermagic string. The tree is checked against the lock's tree_hashes.before with the two patched files excluded, which is what says it is the archive the device's kernel was built from. build_module.py runs `make -C <this> O=<module_kernel_output>`, and Linux 3.0.35's top-level Makefile resolves O= with `$(shell cd $(KBUILD_OUTPUT) && /bin/pwd)` -- in make's own directory, which -C has already changed to the source tree. A relative value therefore names a directory inside the kernel tree, and a relative source names one relative to whatever directory build_entry.py happened to be started in. Both are absolute here, as they are in upstream's own boot/profiles/pw3-5.16.2.1.1.json, which points at linux-stock for the same reason",
+      "verify_with_live_probe": false
+    },
+    "module_kernel_output": {
+      "class": "build-path",
+      "evidence": "the same step links /home/builder/pw3-build/out-stock to scripts/build_all_kv.sh's STOCK_OUT, the directory the stock tree was configured into (make -C $STOCK_SRC O=$STOCK_OUT) and prepared in with modules_prepare. The Android kernel's own output directory is $OUT and is not this one: it belongs to the kernel that runs AFTER the handover, and a module built against it is stamped with that kernel's release. compile_check.py passes its own --kernel-source and --kernel-output, so these two are only read by build_module.main()",
+      "verify_with_live_probe": false
+    }
+  },
+  "_board_evidence": {
+    "machine_start": "MACHINE_START(MX6SL_WARIO, \"Freescale i.MX 6SoloLite based Wario Board\")",
+    "boot_params": "MX6SL_PHYS_OFFSET + 0x100",
+    "dram_base_config": null,
+    "device_cpuinfo": "Hardware : Freescale i.MX 6SoloLite based Wario Board; Revision : 60000"
+  },
+  "_probe_run": "probe_returns/kv_readom_probe_v4/20261216T121025-32249"
+}

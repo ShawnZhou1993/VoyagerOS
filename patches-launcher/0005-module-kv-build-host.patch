@@ -1,0 +1,49 @@
+diff --git a/boot/build_module.py b/boot/build_module.py
+index 1ce35b7..272a56c 100644
+--- a/boot/build_module.py
++++ b/boot/build_module.py
+@@ -73,8 +73,8 @@ def main():
+     ap.add_argument('--cmdline', type=Path, required=True)
+     ap.add_argument('--output', type=Path, required=True)
+     a = ap.parse_args()
+-    if platform.node() != 'lima-pw3' or os.geteuid() == 0:
+-        sys.exit('Run as the builder in the build VM (tools/vm.sh shell).')
++    if os.environ.get('KV_BUILD_HOST') != 'ci' and (platform.node() != 'lima-pw3' or os.geteuid() == 0):
++        sys.exit('Run as the builder in the build VM (tools/vm.sh shell), or set KV_BUILD_HOST=ci on a runner.')
+     profile = json.loads(a.profile.read_text())
+     kernel, public = a.kernel.read_bytes(), a.public_initramfs.read_bytes()
+     cmdline = a.cmdline.read_text().rstrip('\n')
+@@ -110,8 +110,31 @@ def main():
+     (work / 'Makefile').write_text(make)
+     command = ['make', '-C', profile['module_kernel_source'], 'O=' + profile['module_kernel_output'], 'ARCH=arm',
+                'CROSS_COMPILE=' + TOOLS + 'arm-linux-androidkernel-', 'M=' + str(work), 'modules']
+-    with (a.output / 'build.log').open('w') as log:
+-        subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=True)
++    # The kernel's own host tools (scripts/basic/fixdep, scripts/mod/modpost) were
++    # built with HOSTCC and HOSTCFLAGS passed as make command-line variables. Linux
++    # 3.0's top-level Makefile assigns both with a plain '=', so an exported
++    # variable loses to the makefile; without them on the command line the stored
++    # .cmd of an already-built host tool no longer matches, kbuild rebuilds it with
++    # the makefile's own flags, and on gcc 10 and later that means -fno-common and
++    # "multiple definition" link errors.
++    for name in ('HOSTCC', 'HOSTCFLAGS'):
++        if os.environ.get('KV_' + name):
++            command.append(name + '=' + os.environ['KV_' + name])
++    log_path = a.output / 'build.log'
++    with log_path.open('w') as log:
++        made = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT)
++    if made.returncode != 0:
++        # check=True raised a CalledProcessError that named neither the command
++        # nor where its output went, and the only thing that says why a module
++        # build failed is that output: it sat in <output>/build.log, which no
++        # step of the caller's build collects. The tail goes to stderr here, and
++        # the file stays where it is for whoever wants the rest of it.
++        sys.stderr.write('make failed with exit status %d: %s\n'
++                         % (made.returncode, ' '.join(command)))
++        sys.stderr.write('--- last 80 lines of %s ---\n' % log_path)
++        sys.stderr.write('\n'.join(log_path.read_text(errors='replace').splitlines()[-80:]) + '\n')
++        sys.stderr.write('--- end of %s ---\n' % log_path)
++        sys.exit(made.returncode)
+     modules = ['pw3_first_kernel'] + ([] if stock else ['pw3_qemu_pm'])
+     for name in modules:
+         shutil.copyfile(work / (name + '.ko'), a.output / (name + '.ko'))

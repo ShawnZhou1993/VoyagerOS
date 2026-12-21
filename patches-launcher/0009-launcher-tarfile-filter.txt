@@ -1,0 +1,16 @@
+0009 launcher: extract the zstd archive on a python3 without extraction filters
+
+build_launcher.py unpacks the zstd release with
+
+    tar.extractall(out / 'zstd', filter='data')
+
+and `filter` only exists from Python 3.10.12 and 3.11.4 on (the backport of the
+extraction filters). An older python3 raises "extractall() got an unexpected
+keyword argument 'filter'" -- at the last step of the entry build, after the
+kernel, the system image and the payload are all done.
+
+The archive is this build's own and is pinned by SHA-256 in source-lock.json
+(installer_zstd.archive_sha256), and build-kv-entry.sh checks that hash before
+the launcher ever sees it, so the filter is a second line of defence rather than
+the only one. With it, the run does not depend on which python3 the image
+happens to carry.

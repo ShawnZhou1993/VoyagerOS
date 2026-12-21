@@ -1,0 +1,50 @@
+From: KV Readom port <kv-readom@example.invalid>
+Subject: [PATCH] preinit: take the expected kernel_release suffix from the build
+
+PreInit runs after the handoff, under the new Android kernel, not under the
+stock one. build_entry.py:216 writes the release the kernel build produced
+into pw3-preinit.conf, and for this port that is
+3.0.35-lab126-voyage-android81 (voyage.config CONFIG_LOCALVERSION). The
+hardcoded -pw3-android81 substring therefore rejects every conf this port
+produces, and parse_conf() returns false before PreInit can start.
+
+The suffix becomes a compile-time macro with the PW3 value as its default, so
+the upstream line is unchanged in behaviour and the KV build passes
+-DREADOM_EXPECTED_RELEASE_SUFFIX="-voyage-android81".
+
+It is deliberately not relaxed to -lab126: both kernels carry that, so the
+check would stop rejecting a conf that names the wrong kernel, and
+TestFileInit.h:84 would then fail at run time instead.
+---
+ device/amazon/pw3/preinit/PreInit.c | 15 +++++++++++++++-
+ 1 file changed, 14 insertions(+), 1 deletion(-)
+
+--- a/device/amazon/pw3/preinit/PreInit.c
++++ b/device/amazon/pw3/preinit/PreInit.c
+@@ -27,6 +27,17 @@
+ 
+ #define MAX_BLOCKS 32
+ #define MAX_CONF 8192
++
++/* The kernel_release line of /pw3-preinit.conf must name the kernel PreInit is
++ * running under. build_entry.py writes the release the kernel build actually
++ * produced, and TestFileInit.h:84 compares it byte for byte with uname().release,
++ * so this cannot be relaxed to a substring both kernels share: the stock kernel
++ * is 3.0.35-lab126 and the port kernel is 3.0.35-lab126-voyage-android81, and a
++ * check that accepted -lab126 would let a conf naming the wrong one through and
++ * fail later, silently, in strcmp. Each model passes its own suffix. */
++#ifndef READOM_EXPECTED_RELEASE_SUFFIX
++#define READOM_EXPECTED_RELEASE_SUFFIX "-pw3-android81"
++#endif
+ #define FAT_MOUNT "/pw3-user"
+ #define CONF_PATH "/pw3-preinit.conf"
+ struct block { char name[32]; uint64_t sectors, start; bool has_start; };
+@@ -251,7 +262,7 @@
+         else if (!strcmp(line, "system_sha256")) { bit = 8U; if (!hex_sha(eq, cfg->system_sha)) return false; }
+         else if (!strcmp(line, "init_sha256")) { bit = 16U; if (!hex_sha(eq, cfg->init_sha)) return false; }
+         else if (!strcmp(line, "cmdline_sha256")) { bit = 32U; if (!hex_sha(eq, cfg->cmdline_sha)) return false; }
+-        else if (!strcmp(line, "kernel_release")) { bit = 64U; if (!safe_release(eq) || strlen(eq) >= sizeof(cfg->release) || !strstr(eq, "-pw3-android81")) return false; strcpy(cfg->release, eq); }
++        else if (!strcmp(line, "kernel_release")) { bit = 64U; if (!safe_release(eq) || strlen(eq) >= sizeof(cfg->release) || !strstr(eq, READOM_EXPECTED_RELEASE_SUFFIX)) return false; strcpy(cfg->release, eq); }
+         else if (!strcmp(line, "fat_offset")) { bit = 128U; if (!decimal(eq, &cfg->offset) || cfg->offset % 512) return false; }
+         else if (!strcmp(line, "fat_sizelimit")) { bit = 256U; if (!decimal(eq, &cfg->sizelimit) || cfg->sizelimit % 512) return false; }
+         else if (!strcmp(line, "adb_key_sha256")) { bit = 512U; cfg->adb_key = strcmp(eq, "none") != 0; if (cfg->adb_key && !hex_sha(eq, cfg->adb_sha)) return false; }

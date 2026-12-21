@@ -1,0 +1,50 @@
+diff --git a/boot/devicedata/devicedata.c b/boot/devicedata/devicedata.c
+index 99607be..46c1bff 100644
+--- a/boot/devicedata/devicedata.c
++++ b/boot/devicedata/devicedata.c
+@@ -339,11 +339,25 @@ uint32_t dd_crc32(uint32_t crc, const unsigned char *data, size_t size) {
+ #define ENVELOPE_MAX (10u * 1024u * 1024u)
+ #define WBF_MAX (0x70000u - 0x886u)
+ 
++/* The stock waveform is a later production batch of this panel: its checksum,
++ * length, serial, lot and waveform version differ from the panel's own WBF.
++ * The batch metadata is skipped, and what must match byte for byte is the
++ * structure the EPDC driver reads. This mirrors
++ * android_wf_structurally_compatible() in android-core patch 0700 exactly, so
++ * the packer and the driver accept and refuse the same envelopes. */
++static int dd_structurally_compatible(const unsigned char *panel, const unsigned char *wrf, size_t prefix) {
++    if (memcmp(panel + 12, wrf + 12, 2)) return 0;                    /* run_type, fpl_platform */
++    if (panel[16] != wrf[16]) return 0;                              /* mode_version */
++    if (memcmp(panel + 19, wrf + 19, 12)) return 0;                  /* wf_type .. xwia */
++    if (prefix > 32 && memcmp(panel + 32, wrf + 32, prefix - 32)) return 0;  /* wmta .. temperature table */
++    return 1;
++}
++
+ /* The PW3WFP1 envelope the kernel's EPDC driver takes (android-core patch
+  * 0700): the panel's own WBF, as its flash holds it (the first `size` bytes of
+  * the panel export), and the WRF the stock system made from it. The checks
+  * are the driver's: a WBF with a valid checksum and dimensions, and a WRF that
+- * begins with the same header and temperature table. */
++ * carries the same structure the driver reads. */
+ int dd_envelope(const unsigned char *panel, size_t panel_size, const unsigned char *wrf, size_t wrf_size,
+                 struct dd_buf *out, struct dd_why *why) {
+     static const unsigned char versions[] = {7, 18, 19, 24, 25};
+@@ -362,7 +376,17 @@ int dd_envelope(const unsigned char *panel, size_t panel_size, const unsigned ch
+     size_t prefix = 48 + temps + 1;
+     if (modes < 3 || temps < 2 || advanced > 3 || prefix >= size) return fail(why, "panel waveform dimensions invalid");
+     size_t offset = ENVELOPE_HEADER + ((size + 7u) & ~7u);
+-    if (wrf_size <= prefix || wrf_size > ENVELOPE_MAX - offset || memcmp(wrf, panel, prefix))
++    /* The WRF carries its own header, and the driver validates it against its
++     * own fields, so it is checked here the same way. The export is longer
++     * than the header's file_length, so only the header is validated. */
++    if (wrf_size < 48) return fail(why, "stock waveform truncated");
++    uint32_t wrf_length_field = get32(wrf + 4);
++    uint32_t wrf_limit = wrf[19] == 0x15 || wrf[19] == 0x2b ? 0x30000u - 0x886u :
++                         wrf[19] == 0x3c || wrf[19] == 0x4b || wrf[19] == 0x4c || wrf[19] == 0x50 ? WBF_MAX : 0;
++    if (wrf_length_field <= 48 || wrf_length_field > wrf_limit || !memchr(versions, wrf[16], sizeof(versions)))
++        return fail(why, "stock waveform header unsupported");
++    if (wrf_size <= prefix || wrf_size > ENVELOPE_MAX - offset ||
++        !dd_structurally_compatible(panel, wrf, prefix))
+         return fail(why, "stock waveform does not belong to this panel");
+     unsigned char head[ENVELOPE_HEADER] = "PW3WFP1";
+     put32(head + 8, 1); put32(head + 12, ENVELOPE_HEADER); put32(head + 16, size); put32(head + 20, (uint32_t)wrf_size);

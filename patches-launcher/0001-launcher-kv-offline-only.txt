@@ -1,0 +1,16 @@
+0001 launcher: build the KV entry offline-only, for the KV profile
+
+Three changes, all of them things the port cannot ship without.
+
+1. --release-url becomes optional. Upstream requires at least one origin, and
+   install.h documents payload_origins as "1 or more". The KV entry must carry
+   none: the online origins upstream ships serve the PW3 payload, and an entry
+   that could fall back to one would install PW3 software onto a Voyage.
+
+2. The E101 screen names the model from the profile the build is for, not from
+   a literal PW3 path. A screen naming the wrong device sends the person who
+   hit the refusal looking for the wrong thing.
+
+3. The build-VM guard accepts a runner through KV_BUILD_HOST=ci. The guard
+   exists so a developer does not build a loadable module on a laptop; it is
+   not a licence check, and the Actions runner is the build VM here.

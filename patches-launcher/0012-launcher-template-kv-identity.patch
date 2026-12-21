@@ -1,0 +1,13 @@
+diff --git a/boot/launcher/launcher-template.sh b/boot/launcher/launcher-template.sh
+index 563dca7..3b51d86 100644
+--- a/boot/launcher/launcher-template.sh
++++ b/boot/launcher/launcher-template.sh
+@@ -31,7 +31,7 @@ finish() {
+     fallback_shown=0
+     if [ "$helper_exit" != 0 ] && [ "$helper_exit" != 3 ]; then
+         eips_hash=$("$B" sha256sum /usr/sbin/eips 2>/dev/null | "$B" cut -d ' ' -f 1)
+-        if [ "$eips_hash" = 73eb0d2532f9c899e98fb8feacb7a085ab0652f628f1c2c7b2e2d1cefae3f4ae ]; then
++        if [ "$eips_hash" = 7916bee55c7ec9ab4d2da5859d5b27e3caee77dd971aa93d01fccc8b2fdd6259 ]; then
+             /usr/sbin/eips 1 1 '@STOPPED_MESSAGE@' && fallback_shown=1 || true
+         fi
+     fi

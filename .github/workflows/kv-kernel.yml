@@ -1,0 +1,233 @@
+name: KV 5.13.6 phase 2 package
+
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: Parallel make jobs
+        type: string
+        default: '6'
+  # Every push to main runs the build. workflow_dispatch stays for a manual run
+  # with inputs; on a push the input is empty and the default below applies.
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  # The handoff module is no longer optional. build_all_kv.sh refuses to run
+  # when this is anything but 1, and the input that used to toggle it is gone:
+  # a green run without a module is exactly the failure mode this phase closes.
+  KV_REQUIRE_HANDOFF: '1'
+  # The launcher and the entry build carry a guard that only lets the project
+  # build VM run them. The Actions runner is the build VM here.
+  KV_BUILD_HOST: ci
+
+jobs:
+  build:
+    name: build (ubuntu-22.04, aosp-arm-gcc49)
+    runs-on: ubuntu-22.04
+    # One kernel build plus three packaging rounds. The rounds share the
+    # compile and each one rebuilds only the system image and the entry, which
+    # is a few minutes apiece; 300 minutes leaves room for a slow kernel build
+    # without letting a hung step run for six hours.
+    timeout-minutes: 300
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            attr bc bison build-essential ca-certificates curl e2fsprogs \
+            flex git kmod libssl-dev lzop patch python3 python-is-python3 \
+            python3-pil qemu-user-static \
+            fonts-noto-cjk fonts-roboto \
+            u-boot-tools zstd libc6-i386 lib32stdc++6 lib32z1
+
+      - name: Verify this repository against its own lock
+        run: python3 scripts/verify_repo.py
+
+      - name: Materialize the pinned cross compiler
+        run: python3 scripts/ensure-toolchain-pin.py --lock config/kv-build-lock.json --target toolchain
+
+      # The readom tree the phase 2 steps read: build-preinit.sh and
+      # build-kv-system-image.sh take boot/, installer/, tools/preinit-pack/ and
+      # device/amazon/pw3/ out of it, and build-kv-entry.sh stages all of it
+      # minus .git. It is upstream's and 25 MiB, so it is fetched at the commit
+      # the lock names rather than committed; the commit, the tree object, a
+      # clean checkout and the file count are all asserted. This runs after the
+      # repository check on purpose: that check is about what is committed.
+      - name: Materialize the pinned readom tree
+        run: bash scripts/ensure-readom-tree.sh
+
+      # The kernel, the handoff module and the module-set check. This step now
+      # refuses to finish without pw3_first_kernel.ko: --allow-blocked is gone
+      # from the compile check, so a profile that cannot produce a compilable
+      # module fails the run instead of writing a reason and continuing.
+      #
+      # This is the only compile. All three EPDC presets are built from the
+      # zImage, the handoff module and the modules this step leaves in
+      # out/artifacts, so nothing below rebuilds the kernel.
+      - name: Build the kernel, the handoff module and check the module set
+        env:
+          JOBS: ${{ inputs.jobs || '6' }}
+        run: bash scripts/build_all_kv.sh
+
+      # PreInit runs after the handoff, under the NEW kernel, so it is compiled
+      # with the port's own release suffix. The step applies the corrected C-01
+      # patch to a copy of the readom tree; the checkout is never written.
+      - name: Cross-compile preinit and the installer with the corrected C-01
+        run: bash scripts/build-preinit.sh
+
+      # The official v0.1.0 payload, verified against the upstream SHA256SUMS,
+      # then mounted and written in place so uid/gid/mode and the
+      # security.capability / security.selinux xattrs survive. The EPDC preset
+      # and the two About-device strings are what this round writes; everything
+      # else about the image is the same for all three.
+      #
+      # Each round gets its own OUT, WORK and ARTIFACTS. WORK matters most: the
+      # 512 MiB raw image is decompressed there and written in place, so a
+      # shared WORK would hand the second preset an image the first one had
+      # already rewritten. ARTIFACTS is seeded from the kernel artifacts, which
+      # are identical for all three.
+      - name: Package the ultra, fast and balanced presets
+        run: |
+          set -euo pipefail
+          for preset in ultra fast balanced; do
+            echo "::group::$preset"
+            preset_out="$GITHUB_WORKSPACE/out/$preset"
+            preset_work="$GITHUB_WORKSPACE/build/$preset"
+            preset_artifacts="$preset_out/artifacts"
+            rm -rf "$preset_out" "$preset_work"
+            mkdir -p "$preset_artifacts"
+            cp -a "$GITHUB_WORKSPACE/out/artifacts/." "$preset_artifacts/"
+
+            KV_EPDC_PRESET="$preset" \
+            OUT="$preset_out" WORK="$preset_work" ARTIFACTS="$preset_artifacts" \
+              bash scripts/build-kv-system-image.sh
+
+            # The entry embeds the payload digest, so it is rebuilt for every
+            # preset: an entry built for one image would install another.
+            OUT="$preset_out" WORK="$preset_work" ARTIFACTS="$preset_artifacts" \
+              bash scripts/build-kv-entry.sh
+
+            python3 scripts/make-phase2-package.py \
+              --entry "$preset_artifacts/VoyagerOS.sh" \
+              --system-package "$preset_artifacts/voyageros-system-kv-5.13.6.img.zst" \
+              --kernel-release "$preset_artifacts/kernel.release" \
+              --launcher-receipt "$preset_artifacts/launcher-build-result.json" \
+              --handoff-module "$preset_out/handoff/pw3_first_kernel.entry.ko" \
+              --system-image-receipt "$preset_artifacts/system-image-result.json" \
+              --epdc-preset "$preset" \
+              --output "$preset_out/package"
+
+            # The raw image and everything the entry staged around it belong to
+            # this round. The runner has about 14 GiB free and the next preset
+            # decompresses its own 512 MiB copy, so the round's build directory
+            # goes before the next one starts. The logs the scripts wrote are
+            # under $preset_out and stay.
+            rm -f "$preset_work/kv-system.raw.img"
+            rm -rf "$preset_work"
+            echo "::endgroup::"
+          done
+
+      # A loop that packaged one image three times, or that wrote one preset's
+      # files under another's name, would still leave three artifacts that look
+      # complete. This is the step that says they are three different packages.
+      - name: Assert the three packages are distinct
+        run: python3 scripts/check-preset-packages.py out
+
+      - name: Upload kernel artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kv-5136-android-core-kernel
+          path: out/artifacts/
+          # warn, not error: when the build fails early this directory exists but
+          # is empty, and an upload error here buries the real failure in the job
+          # summary. A late failure that still produced a uImage still uploads.
+          if-no-files-found: warn
+
+      - name: Upload handoff compile-check artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kv-5136-handoff-compile-check
+          path: out/handoff/
+          if-no-files-found: ignore
+
+      # The four files that are actually handed to a person, once per preset:
+      # the entry they tap, the offline system package it installs, and the two
+      # receipts that say the three belong together. These are not `if:
+      # always()` on purpose -- an artifact with one of these names must only
+      # exist for a run where that preset's package step itself succeeded,
+      # otherwise a failed build leaves something that looks releasable.
+      #
+      # The names carry the release, not the port's working title: a person
+      # downloading them sees VoyagerOS v0.1 and the firmware, which is what the
+      # About-device string on the device says too. The file names INSIDE each
+      # artifact carry the release as well -- VoyagerOS.sh and
+      # voyageros-system-kv-5.13.6.img.zst -- because the entry's name and the
+      # package's name are both derived rather than fixed: build_launcher.py
+      # rewrites the template's SELF= line from --name and asserts it, and
+      # install.c finds documents/<payload_name> where payload_name comes from
+      # the manifest's own file name. Nothing hard-codes either.
+      #
+      # There is deliberately no single release artifact any more. It would hold
+      # whichever preset the loop happened to finish last, which is exactly the
+      # confusion the three names exist to remove.
+      - name: Upload the ultra release set
+        uses: actions/upload-artifact@v4
+        with:
+          name: voyageros-v0.1-kv5136-ultra
+          path: |
+            out/ultra/artifacts/VoyagerOS.sh
+            out/ultra/artifacts/voyageros-system-kv-5.13.6.img.zst
+            out/ultra/package/SHA256SUMS
+            out/ultra/package/phase2-package-result.json
+          if-no-files-found: error
+
+      - name: Upload the fast release set
+        uses: actions/upload-artifact@v4
+        with:
+          name: voyageros-v0.1-kv5136-fast
+          path: |
+            out/fast/artifacts/VoyagerOS.sh
+            out/fast/artifacts/voyageros-system-kv-5.13.6.img.zst
+            out/fast/package/SHA256SUMS
+            out/fast/package/phase2-package-result.json
+          if-no-files-found: error
+
+      - name: Upload the balanced release set
+        uses: actions/upload-artifact@v4
+        with:
+          name: voyageros-v0.1-kv5136-balanced
+          path: |
+            out/balanced/artifacts/VoyagerOS.sh
+            out/balanced/artifacts/voyageros-system-kv-5.13.6.img.zst
+            out/balanced/package/SHA256SUMS
+            out/balanced/package/phase2-package-result.json
+          if-no-files-found: error
+
+      # A failure inside make writes the interesting part to out/*.log, which the
+      # steps above do not pick up. Without this the next debugging round
+      # costs another full run just to read a compiler error. The per-preset
+      # directories are collected too, since that is where a failed round's
+      # logs and receipts are.
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kv-5136-build-logs
+          path: |
+            out/*.log
+            out/artifacts/*.json
+            out/handoff/*.json
+            out/handoff/STATUS.txt
+            out/*/*.log
+            out/*/artifacts/*.json
+            out/*/handoff/*.json
+          if-no-files-found: ignore

@@ -1,0 +1,28 @@
+diff --git a/boot/build_launcher.py b/boot/build_launcher.py
+--- a/boot/build_launcher.py
++++ b/boot/build_launcher.py
+@@ -231,6 +231,6 @@
+ def installer_inputs(a, conf, data_path, data_size):
+     """The release the entry installs: checked against the entry, as C and blobs."""
+-    if not (a.screens and a.release_url and a.ca_bundle and a.zstd_archive and a.system_image):
++    if not (a.screens and a.ca_bundle and a.zstd_archive and a.system_image):
+-        sys.exit('--installer needs --screens, --system-image, --release-url, --ca-bundle and --zstd-archive')
++        sys.exit('--installer needs --screens, --system-image, --ca-bundle and --zstd-archive')
+     lock = json.loads((PORT / 'source-lock.json').read_text())
+     manifest = json.loads((a.installer / 'manifest.json').read_text())
+@@ -259,5 +259,5 @@
+     # named another one would send someone looking for the wrong thing. The
+     # names come from the profile both sides read (boot/profiles/).
+-    profile = json.loads((HERE / 'profiles/pw3-5.16.2.1.1.json').read_text())
++    profile = json.loads(Path(os.environ.get('KV_PROFILE') or (HERE / 'profiles/pw3-5.16.2.1.1.json')).read_text())
+     if screens.get('supported') != [profile['supported_zh'], profile['supported_en']]:
+         sys.exit('the screens were rendered for another model: ' + str(screens.get('supported')))
+@@ -331,6 +331,6 @@
+     ap.add_argument('--title', required=True)
+     a = ap.parse_args()
+-    if platform.node() != 'lima-pw3' or os.geteuid() == 0:
++    if os.environ.get('KV_BUILD_HOST') != 'ci' and (platform.node() != 'lima-pw3' or os.geteuid() == 0):
+-        sys.exit('Run as the builder in the build VM.')
++        sys.exit('Run as the builder in the build VM, or set KV_BUILD_HOST=ci on a runner.')
+     if not re.fullmatch(r'[A-Za-z0-9._-]+\.sh', a.name) or not re.fullmatch(r'[A-Za-z0-9 ._-]+', a.title):
+         sys.exit('name: ASCII file name ending in .sh; title: ASCII letters, digits, spaces')

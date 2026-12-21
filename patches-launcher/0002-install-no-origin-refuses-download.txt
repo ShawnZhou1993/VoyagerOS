@@ -1,0 +1,11 @@
+0002 install: refuse to download when the entry carries no origin
+
+install.h documents payload_origins as "1 or more", and install.c:532 turned a
+zero into one so the loop below always had an origin to try. An entry built
+without any origin therefore dereferenced payload_urls[0] -- NULL -- instead of
+reporting that there is nothing to fetch.
+
+The KV entry is built offline-only: the online origins upstream ships serve the
+PW3 payload, and a fallback to one would install PW3 software onto a Voyage.
+With zero origins the installer must say so and let the caller use the payload
+already on the drive.

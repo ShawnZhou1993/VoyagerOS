@@ -1,0 +1,24 @@
+diff --git a/boot/launcher/helper.c b/boot/launcher/helper.c
+index 709f4bc..f054e66 100644
+--- a/boot/launcher/helper.c
++++ b/boot/launcher/helper.c
+@@ -227,8 +227,8 @@ static int exact_file(const char *path, const char *expected, size_t bytes) {
+ }
+ static int original_boot(void) {
+ #if CHECK_PROFILE == 1
+-    return exact_file("/sbin/init", "ad624cbad3090bf15e65c8420a4e451ee10fd067a40b1bfe662965e82d932d0a", 1360) &&
+-        exact_file("/etc/upstart/init.sh", "ad624cbad3090bf15e65c8420a4e451ee10fd067a40b1bfe662965e82d932d0a", 1360) &&
++    return exact_file("/sbin/init", "be0537c8b049831041a33e623f6bbcc9ccef8942c7f71f1f4e8a8354cfef8914", 1345) &&
++        exact_file("/etc/upstart/init.sh", "be0537c8b049831041a33e623f6bbcc9ccef8942c7f71f1f4e8a8354cfef8914", 1345) &&
+         exact_file("/sbin/init.exe", "9fcbbf735c2fd4d7758ebdbf836c79c61b405867d28d4488d09315f80e21d2cf", 111824);
+ #else
+     return 1;
+@@ -640,7 +640,7 @@ int main(int argc, char **argv) {
+      * and the launcher's own fallback line checks the same hash and stays quiet
+      * too, so this one exits 1 -- 3 would tell the launcher a reason is on the
+      * screen when none is. */
+-    if (!exact_file("/usr/sbin/eips", "73eb0d2532f9c899e98fb8feacb7a085ab0652f628f1c2c7b2e2d1cefae3f4ae", 62176)) {
++    if (!exact_file("/usr/sbin/eips", "7916bee55c7ec9ab4d2da5859d5b27e3caee77dd971aa93d01fccc8b2fdd6259", 61104)) {
+         fprintf(stderr, "PW3_FIRST_KERNEL_CHECK_FAIL check=display_identity errno=%d checks=%u\n", errno, ++checks);
+         exit(1);
+     }

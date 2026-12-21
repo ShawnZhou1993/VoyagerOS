@@ -1,0 +1,6 @@
+# Everything is stored with LF endings.
+* text=auto eol=lf
+
+# The patch series is pinned by SHA-256 in config/kv-build-lock.json, so its
+# bytes must never be normalised on the way in or out.
+*.patch -text

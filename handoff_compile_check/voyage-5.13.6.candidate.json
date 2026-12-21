@@ -1,0 +1,124 @@
+{
+  "description": "Kindle Voyage (Wario, machine 4091) on stock firmware 5.13.6: the stock kernel the handoff module loads into, and the physical plan of the jump. CANDIDATE: the firmware-derived fields are not filled.",
+  "supported_zh": "Kindle Voyage（第 7 代，2014 年款，机身背面型号 NM460GZ），固件 5.13.6",
+  "supported_en": "Kindle Voyage (7th generation, 2014; model NM460GZ on the back), firmware 5.13.6",
+  "supported_why": "what the E101 screen tells someone whose Kindle this build refuses (installer/screens/render_screens.py). Amazon's own name for the model, and the firmware because the handover runs that kernel's own code.",
+  "module_profile": 1,
+  "machine": 4091,
+  "boot_ram_base": "0x80000000",
+  "identity_limit": "0xbf000000",
+  "identity_limit_why": "the upper bound of the one-to-one region of the page table the handoff runs under. KV 5.13.6's own imx60_wario_defconfig has CONFIG_VMSPLIT_3G=y and CONFIG_PAGE_OFFSET=0xC0000000, the same 3G/1G split as PW3, so TASK_SIZE is 0xbf000000 and PAGE_OFFSET (0xC0000000) differs from PHYS_OFFSET (0x80000000): lowmem is not an identity mapping and the module still has to build the window.",
+  "cmdline_base": "log_pos_goal=0x8fff0000 console=ttymxc0,115200 ro ip=off quiet video=mxcepdcfb:E60,bpp=8,x_mem=3M",
+  "cmdline_base_why": "the defconfig's CONFIG_CMDLINE without root= and rootwait. CONFIG_CMDLINE_FROM_BOOTLOADER=y means the running kernel takes its command line from the bootloader, so this is a candidate value and the device's own /proc/cmdline decides.",
+  "stock_kernel_release": "3.0.35-lab126",
+  "stock_kernel_why": "the stock kernel this firmware ships, as uname reports it: the tree is linux-3.0.35 and the defconfig sets CONFIG_LOCALVERSION=\"-lab126\". The build stamp (#N PREEMPT <date>) is in the image, not in the tree, so it is not filled here.",
+  "ram": [
+    [
+      "0x80000000",
+      "0x20000000"
+    ]
+  ],
+  "forbidden": [
+    [
+      "0x88000000",
+      "0x18000000"
+    ]
+  ],
+  "forbidden_why": "payload destinations stay in the low 128 MiB, below anything the stock system may still have in use above it. The base is this tree's MX6SL_PHYS_OFFSET; the extent follows the Wario board's memory, which the bootloader supplies through ATAG_MEM and the tree does not state.",
+  "atag_kinds": [
+    "0x54410001",
+    "0x54410002",
+    "0x54410007",
+    "0x54410009",
+    "0x5441000b",
+    "0x5441000d",
+    "0x5441000f",
+    "0x54420005"
+  ],
+  "device_archive_max": 12582912,
+  "footprint_profile": "pw3",
+  "module_kernel_source": "build/linux-android-core",
+  "module_kernel_output": "out",
+  "_schema": "kv-readom-phase1.5-candidate-profile-v1",
+  "_status": "candidate only. Every field below is either read from the KV 5.13.6 source tree or marked as waiting for KV_Readom_Probe.sh. This profile must not be used to build a module for a device.",
+  "_provenance": {
+    "machine": {
+      "class": "source-derived",
+      "evidence": "arch/arm/tools/mach-types: mx6sl_wario\t\tMACH_MX6SL_WARIO\tMX6SL_WARIO\t\t4091",
+      "verify_with_live_probe": true
+    },
+    "boot_ram_base": {
+      "class": "source-derived",
+      "evidence": "arch/arm/plat-mxc/include/mach/memory.h:26  #define MX6SL_PHYS_OFFSET UL(0x80000000)",
+      "verify_with_live_probe": true
+    },
+    "identity_limit": {
+      "class": "source-derived",
+      "evidence": "imx60_wario_defconfig: CONFIG_VMSPLIT_3G=y, CONFIG_PAGE_OFFSET=0xC0000000",
+      "verify_with_live_probe": true
+    },
+    "stock_kernel_release": {
+      "class": "source-derived",
+      "evidence": "tree version 3.0.35 plus CONFIG_LOCALVERSION=\"-lab126\"",
+      "verify_with_live_probe": true
+    },
+    "footprint_profile": {
+      "class": "tool-constraint",
+      "evidence": "boot/handoff/derive_kernel_footprint.py accepts only pw3 and vexpress; KV is the same Wario platform (base 0x80000000, _stext 0xc0008000, machine 4091), so the profile stays pw3",
+      "verify_with_live_probe": false
+    },
+    "cmdline_base": {
+      "class": "platform-candidate",
+      "evidence": "imx60_wario_defconfig CONFIG_CMDLINE with root= and rootwait removed; CONFIG_CMDLINE_FROM_BOOTLOADER=y makes the bootloader authoritative",
+      "verify_with_live_probe": true
+    },
+    "ram": {
+      "class": "platform-candidate",
+      "evidence": "base from MX6SL_PHYS_OFFSET; the 512 MiB extent is not stated anywhere in the tree and comes from the bootloader's ATAG_MEM",
+      "verify_with_live_probe": true
+    },
+    "forbidden": {
+      "class": "platform-candidate",
+      "evidence": "the handoff's own rule that payload destinations stay in the low 128 MiB of the same physical window",
+      "verify_with_live_probe": true
+    },
+    "atag_kinds": {
+      "class": "handoff-protocol",
+      "evidence": "the ATAG kinds the module may pass; a contract of the handoff, not a measurement of this device. Copied from the PW3 profile because the module's own code defines the set.",
+      "verify_with_live_probe": true
+    },
+    "device_archive_max": {
+      "class": "handoff-protocol",
+      "evidence": "the module's limit on the device archive it will accept; a contract of the handoff, not a measurement of this device.",
+      "verify_with_live_probe": true
+    },
+    "module_kernel_source": {
+      "class": "build-path",
+      "evidence": "cloud_build_repo/scripts/build_all_kv.sh unpacks the tree to build/linux-android-core and builds into out",
+      "verify_with_live_probe": false
+    },
+    "module_kernel_output": {
+      "class": "build-path",
+      "evidence": "same script; compile_check.py passes its own --kernel-source and --kernel-output, so these two are only read by build_module.main()",
+      "verify_with_live_probe": false
+    }
+  },
+  "_blocked_fields": {
+    "stock_functions": "pm_test_show, l2x0_flush_all, l2x0_disable and l2x0_inv_all need the stock kernel image: their addresses come from its kallsyms and their lengths from the next symbol. The official 5.13.6 image could not be decoded offline (see stock_5136_firmware_analysis.json). Upstream's own method is to read them from a device's eMMC.",
+    "stock_kernel_version": "the #N PREEMPT <date> stamp is in the stock kernel image, not in the GPL tree."
+  },
+  "_parser_note": "boot/build_module.py's target_lock() reads machine, identity_limit, device_archive_max, atag_kinds, ram, forbidden and, when present, stock_functions. stock_functions is optional there, so this profile parses; what it cannot do is pin the four stock functions, and native-handoff.h's identity checks are built without them.",
+  "_board_evidence": {
+    "machine_start": "MACHINE_START(MX6SL_WARIO, \"Freescale i.MX 6SoloLite based Wario Board\")",
+    "boot_params": "MX6SL_PHYS_OFFSET + 0x100",
+    "dram_base_config": null
+  },
+  "_parser_validation": {
+    "target_lock_accepted_profile": true,
+    "target_lock_bytes": 1179,
+    "target_lock_sha256": "9bfbc2288541cc86a50adc1190077d2acc03a11e5c3bf1e8990ee01b3d79ee39",
+    "required_keys_missing": [],
+    "stock_functions_present": false,
+    "identity_checks_in_module": false
+  }
+}

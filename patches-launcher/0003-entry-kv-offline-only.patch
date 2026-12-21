@@ -1,0 +1,37 @@
+diff --git a/boot/build_entry.py b/boot/build_entry.py
+index 7d61112..f005337 100644
+--- a/boot/build_entry.py
++++ b/boot/build_entry.py
+@@ -17,7 +17,7 @@ went on 2026-10-29. A device nobody is watching should not carry what only a
+ watched one can use.
+ 
+ Usage: build_entry.py --export DIR --kernel DIR --system-path PATH --data PATH:BYTES
+-                      --installer DIR --screens DIR --release-url URL [--release-url URL] --ca-bundle FILE
++                      --installer DIR --screens DIR [--release-url URL] --ca-bundle FILE
+                       --zstd-archive FILE
+                       --name FILE.sh --title TITLE --output DIR
+   --export       export-aosp-images.py output (ramdisk.img, system.raw.img)
+@@ -36,7 +36,7 @@ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve().parent
+ PORT = HERE.parent
+-PROFILE = HERE / 'profiles/pw3-5.16.2.1.1.json'
++PROFILE = Path(os.environ.get('KV_PROFILE') or (HERE / 'profiles/pw3-5.16.2.1.1.json'))
+ KERNEL_SOURCE = Path('/home/builder/pw3-build/linux-android-core')   # tools/build-kernel.sh android-core
+ TOOLS = '/home/builder/toolchains/aosp-arm-gcc49/bin/arm-linux-androideabi-'
+ MUSL = '/home/builder/toolchains/musl-arm/bin/musl-gcc'
+@@ -122,11 +122,11 @@ def main():
+         ap.add_argument('--' + name, required=True)
+     for name in ['installer', 'screens', 'ca-bundle', 'zstd-archive']:
+         ap.add_argument('--' + name, type=Path, required=True)
+-    ap.add_argument('--release-url', action='append', default=[], required=True,
++    ap.add_argument('--release-url', action='append', default=[],
+                     help='the directory the payload sits in; repeat it for a second origin, in the order the installer tries them')
+     a = ap.parse_args()
+-    if platform.node() != 'lima-pw3' or os.geteuid() == 0:
+-        sys.exit('Run as the builder in the build VM (tools/vm.sh shell).')
++    if os.environ.get('KV_BUILD_HOST') != 'ci' and (platform.node() != 'lima-pw3' or os.geteuid() == 0):
++        sys.exit('Run as the builder in the build VM (tools/vm.sh shell), or set KV_BUILD_HOST=ci on a runner.')
+     # One directory of the user store holds both images, and the entry reads its
+     # name from the configuration under the rule of preinit/TestFileFormat.h. The
+     # device refuses to start when the two paths are not that one directory

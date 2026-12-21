@@ -1,0 +1,22 @@
+diff --git a/installer/install/install.c b/installer/install/install.c
+--- a/installer/install/install.c
++++ b/installer/install/install.c
+@@ -528,8 +528,17 @@
+ 	 * answered "this release is not here" since the last byte arrived; when
+ 	 * every origin has said it, it is the release that is missing and not the
+ 	 * route.
+ 	 */
+-	const int origins = rel->payload_origins > 0 ? rel->payload_origins : 1;
++	/* payload_origins is documented as "1 or more" (install.h). An entry built
++	 * with no origin carries zero, and the arithmetic below would then treat it
++	 * as one and dereference payload_urls[0], which is NULL. Refuse the download
++	 * outright instead: an offline-only entry has nothing to fetch, and the
++	 * caller falls back to the payload already on the drive. */
++	if (rel->payload_origins <= 0) {
++		say(r, "this entry carries no download origin; the payload must already be on the drive");
++		return INST_E_PAYLOAD_BAD;
++	}
++	const int origins = rel->payload_origins;
+ 	int origin = 0, idle = 0, refused = 0;
+ 	for (int attempt = 1; attempt <= DOWNLOAD_ATTEMPTS * origins; attempt++) {
+ 		int64_t before = file_size(r->part_path);

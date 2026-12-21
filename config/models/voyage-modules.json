@@ -1,0 +1,119 @@
+{
+  "schema": "kv-readom-phase2-module-manifest-v1",
+  "model": "voyage",
+  "firmware": "5.13.6",
+  "kernel_release": "3.0.35-lab126-voyage-android81",
+  "kernel_release_source": "config/models/voyage.config CONFIG_LOCALVERSION=\"-lab126-voyage-android81\" on top of the linux-3.0.35 tree. Every module below must carry a vermagic of this release, because the readom init fragments insmod them by name and the loader refuses a vermagic that does not match the running kernel.",
+  "expected_count": 32,
+  "expected_count_why": "the port's contract with the reused readom system image: the kernel build must produce exactly this many loadable objects, and the injection step must place exactly these and no others. The count is asserted, not assumed -- scripts/verify-kernel-modules.py fails the build when the built set differs, and prints the actual list so the first run reconciles it instead of shipping a surprise.",
+  "required": [
+    {
+      "name": "mxc_epdc_fb.ko",
+      "why": "the EPDC panel driver. init.pw3.epdc.rc loads it; gate D confirmed the readom image's own module has the same name and that KV's mxc_epdc_fb.c includes mxc_epdc_fb_lab126.c, so the Lab126 extension is compiled into the same object.",
+      "config": "CONFIG_FB_MXC_EINK_PANEL=m",
+      "evidence": "stage2_deliverables/gate_d_binary_audit.md 6.4"
+    },
+    {
+      "name": "cyttsp4_core.ko",
+      "why": "touchscreen core. init.pw3.hardware.rc loads it with recovery_mode=0.",
+      "config": "CONFIG_TOUCHSCREEN_CYPRESS_CYTTSP4=m",
+      "evidence": "09_modules.txt of the v4 return; init.pw3.hardware.rc"
+    },
+    {
+      "name": "cyttsp4_i2c.ko",
+      "why": "touchscreen I2C glue, loaded by init.pw3.hardware.rc.",
+      "config": "CONFIG_TOUCHSCREEN_CYPRESS_CYTTSP4_I2C=m",
+      "evidence": "init.pw3.hardware.rc"
+    },
+    {
+      "name": "cyttsp4_mt_b.ko",
+      "why": "touchscreen multi-touch B, loaded by init.pw3.hardware.rc.",
+      "config": "CONFIG_TOUCHSCREEN_CYPRESS_CYTTSP4_MT_B=m",
+      "evidence": "init.pw3.hardware.rc"
+    },
+    {
+      "name": "cfg80211.ko",
+      "why": "the compat-wireless 802.11 stack. The name is capitalised because it comes from compat-wireless, not the in-tree cfg80211.",
+      "config": "CONFIG_CFG80211=m",
+      "evidence": "09_modules.txt (loaded on the stock device); init.pw3.hardware.rc"
+    },
+    {
+      "name": "ath6kl_sdio.ko",
+      "why": "the Atheros AR6003 SDIO driver. The v4 return shows the stock device loads ath6kl_sdio and not the in-tree ar6003, which is what patch 0310 and voyage.config's CONFIG_LAB126_ANDROID_ATH6KL_FIRMWARE=y are written for.",
+      "config": "CONFIG_ATH6KL_SDIO=m",
+      "evidence": "09_modules.txt of the v4 return; init.pw3.hardware.rc"
+    },
+    {
+      "name": "arcotg_udc.ko",
+      "why": "the USB device controller. init.pw3.usb.modules.rc loads it with pw3_diag=0.",
+      "config": "CONFIG_USB_ARC=m",
+      "evidence": "init.pw3.usb.modules.rc"
+    },
+    {
+      "name": "fsl_otg_arc.ko",
+      "why": "the Freescale OTG glue, loaded first by init.pw3.usb.modules.rc.",
+      "config": "CONFIG_USB_ARC=m",
+      "evidence": "init.pw3.usb.modules.rc; 09_modules.txt"
+    },
+    {
+      "name": "g_android.ko",
+      "why": "the Android USB gadget. It is in the readom image but not in the stock KV /proc/modules, because the stock firmware uses g_file_storage instead; the port needs it for adb.",
+      "config": "CONFIG_USB_G_ANDROID=m",
+      "evidence": "config/android-core.config; init.pw3.usb.modules.rc"
+    },
+    {
+      "name": "fsr_keypad.ko",
+      "why": "the KV pressure-sensitive page-turn keys. Loaded on the stock device; patch 1058 maps the four pads to KEY_VOLUMEUP / KEY_VOLUMEDOWN and leaves event_enable set, so they report as soon as the module is in and no user-space helper is involved.",
+      "config": "CONFIG_KEYBOARD_FSR=m",
+      "evidence": "09_modules.txt and 10_fsr_keypad.txt of the v4 return"
+    },
+    {
+      "name": "drv26xx_haptics.ko",
+      "why": "the KV haptics driver, built from the same CONFIG_KEYBOARD_FSR as fsr_keypad.ko (drivers/input/keyboard/Makefile adds both objects under that one option).",
+      "config": "CONFIG_KEYBOARD_FSR=m",
+      "evidence": "09_modules.txt and 11_drv26xx_haptics.txt of the v4 return"
+    },
+    {
+      "name": "als_max44009.ko",
+      "why": "the KV ambient light sensor. Loaded on the stock device; gate D 12 lists a sensors HAL as deferrable because the framework treats it as optional.",
+      "config": "CONFIG_INPUT_ALS_MAX44009=m",
+      "evidence": "09_modules.txt and 12_als_max44009.txt of the v4 return"
+    }
+  ],
+  "required_count": 12,
+  "remaining_slots": 20,
+  "remaining_slots_why": "the other twenty objects come from the rest of the merged Kconfig (the 37 '=m' options in imx60_wario_defconfig plus the six in config/android-core.config, minus the options that select a library or a sub-feature rather than an object). They are not enumerated here because their exact object names depend on the compat-wireless layout and on which sub-options survive oldnoconfig, and a wrong name in this file would fail a build that is otherwise correct. scripts/verify-kernel-modules.py therefore asserts the total count and the twelve required names, and writes the full built list into its receipt so the manifest can be completed from a real run.",
+  "must_not_contain": [
+    {
+      "name": "ar6003.ko",
+      "why": "the in-tree Atheros driver. CONFIG_AR6003=m is set in the KV defconfig alongside CONFIG_ATH6KL_SDIO=m, but the v4 return shows the device runs ath6kl_sdio. Shipping both would let the wrong driver bind the SDIO device."
+    }
+  ],
+  "injection": {
+    "directory": "/vendor/lib/modules",
+    "directory_why": "the readom init fragments insmod /vendor/lib/modules/NAME.ko, and that is the directory the official v0.1.0 image already keeps its nine PW3 modules in. The injection step overwrites those nine and adds the port's own there. The AOSP-style /system/lib/modules/<release> tree does not exist in this image and nothing would load from it, so it is not created. Note that this is a path inside the image, whose root IS /system: the image's top level is app/, bin/, build.prop, etc/, framework/, lib/, usr/ and vendor/, so there is no /system directory inside it to write into.",
+    "preserve": ["uid", "gid", "mode", "security.capability", "security.selinux"],
+    "preserve_why": "the image is mounted and written in place so the ext4 inode metadata and the xattrs survive. A rebuild from a directory listing would lose the SELinux labels and the capability bits, and the injected modules would be denied at load time."
+  },
+  "peripherals": {
+    "fsr_keypad": {
+      "module": "fsr_keypad.ko",
+      "keylayout": "/usr/keylayout/fsr_keypad.kl",
+      "keylayout_why": "a path inside the image, whose root is /system, so on the device the file is /system/usr/keylayout/fsr_keypad.kl.",
+      "keylayout_codes": {"115": "VOLUME_UP", "114": "VOLUME_DOWN"},
+      "keylayout_loaded_on_device": false,
+      "keylayout_loaded_why": "Android 8.1 resolves a keylayout through the .idc's keyboard.layout first, then Vendor_%04x_Product_%04x[_Version_%04x], then the device name, then Generic. This device reports Vendor=0000 Product=0000 Version=0000 in /proc/bus/input/devices and the image carries no /system/usr/idc/fsr_keypad.idc, so the reader lands on Generic.kl, which already maps 114 and 115. The injected file states the mapping this port intends and is what a future .idc would point at; it is not what the device loads.",
+      "helper": null,
+      "helper_why": "patch 1058 leaves fsr_keypad's event_enable set, so nothing opens /dev/keypad. The helper that used to issue KEYPAD_IOCTL_EVENT_ENABLE could not do it on the device anyway: /dev/keypad falls to the default u:object_r:device:s0 and no rule in the compiled policy grants the pw3_init_check domain chr_file { open read write ioctl } on it -- the sepolicy carries no keypad or fsr type at all -- so open() returned EACCES and the helper exited after four seconds of retries. src/kv-fsr-enable.c is left in the tree, unreferenced, as the record of what the port used to ship.",
+      "why": "gate D 10 found no fsr entry anywhere in the readom image and no fsr_keypad.kl under /usr/keylayout. The pads are reported as volume keys by the driver itself after patch 1058, and the drv26xx haptic feedback is driven from the same two branches that report the key."
+    },
+    "drv26xx_haptics": {
+      "module": "drv26xx_haptics.ko",
+      "why": "loaded on the stock device with fsr_keypad as its holder; the port keeps that dependency order."
+    },
+    "als_max44009": {
+      "module": "als_max44009.ko",
+      "why": "loaded on the stock device with refcount 2; the port keeps it so the ambient light sensor node exists for the optional sensors HAL."
+    }
+  }
+}

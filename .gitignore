@@ -1,0 +1,36 @@
+# Produced by the workflow; never committed.
+build/
+out/
+gpl_sources/
+toolchain/
+
+# The pinned readom upstream tree, fetched by scripts/ensure-readom-tree.sh at
+# the commit config/kv-build-lock.json names. It is 25 MiB of upstream sources
+# and this repository authors none of it; committing it would also make the
+# repository's own size limit meaningless.
+upstream_readom/
+
+# Kernel build leftovers, in case a local run happens inside the repository.
+*.o
+*.ko
+*.o.cmd
+*.ko.cmd
+*.mod.c
+*.symvers
+Module.symvers
+System.map
+.tmp_versions/
+
+__pycache__/
+*.pyc
+.DS_Store
+
+# assets/ holds exactly one file the build reads: assets/voyageros-sleep.pgm.
+# The preview render, the source photograph and the script that converted it are
+# working material -- nothing in the build opens them, and a 1 MiB JPEG in the
+# repository would count against the 10 MiB limit scripts/verify_repo.py
+# enforces. Keep them out of the repository rather than out of the directory.
+assets/*.png
+assets/*.jpg
+assets/*.jpeg
+assets/*.py

@@ -1,0 +1,19 @@
+diff --git a/boot/build_launcher.py b/boot/build_launcher.py
+--- a/boot/build_launcher.py
++++ b/boot/build_launcher.py
+@@ -307,7 +307,14 @@ def zstd_objects(archive, out):
+     """zstd's decompression library, built for the device as in installer/build_unpack.py."""
+     lock = json.loads((PORT / 'source-lock.json').read_text())['installer_zstd']
+     with tarfile.open(archive) as tar:
+-        tar.extractall(out / 'zstd', filter='data')
++        # The archive is this build's own, pinned by SHA-256 in
++        # source-lock.json, and `filter` only exists from Python 3.10.12 and
++        # 3.11.4 on. An older python3 raises "extractall() got an unexpected
++        # keyword argument 'filter'" here, at the last step of the entry build.
++        if hasattr(tarfile, 'data_filter'):
++            tar.extractall(out / 'zstd', filter='data')
++        else:
++            tar.extractall(out / 'zstd')
+     lib = out / 'zstd' / ('zstd-' + lock['version']) / 'lib'
+     objects = []
+     for c in sorted(list((lib / 'common').glob('*.c')) + list((lib / 'decompress').glob('*.c'))):

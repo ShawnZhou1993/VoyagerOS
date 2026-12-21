@@ -1,0 +1,28 @@
+0008 the stock kernel gate: everywhere it is named, and nowhere it is left over
+
+Patch 0007 switched the three device-data calls in launcher/helper.c to the
+Kindle Voyage profile. It did not reach the two other places the stock kernel is
+named, and both are compiled into what the entry ships:
+
+  launcher/helper.c, CHECK_PROFILE == 1   the helper's own stock_profile check.
+      A Voyage on 5.13.6 reports "#2 PREEMPT Thu Apr 8 09:39:57 UTC 2021", so
+      with the upstream string every tap on the device this port is for stops at
+      "PW3_FIRST_KERNEL_CHECK_FAIL check=stock_profile" and shows the E101
+      screen -- the screen that says this Kindle is not supported.
+
+  handoff/stage.c, PWS_PROFILE == 1       the handoff module's module_init.
+      The same comparison, in the module: it returns -ENOEXEC and the module
+      never loads. It is also why the string is in the entry at all, because the
+      module is embedded in the helper as module_payload.
+
+The Paperwhite 3 profile itself goes as well. Nothing this build compiles
+references it any more, but a const object with external linkage is emitted
+whether or not anything uses it, so its kernel_version -- the PW3 build string
+-- would still be in the helper's bytes. That is exactly what [entry 8/8] and
+scripts/make-phase2-package.py refuse, and what would let a Paperwhite 3 past
+dd_device_matches() if a future change ever pointed a call back at it.
+
+boot/devicedata/tests/ names the profile and is not built here. The value the
+three checks now carry is the one the v4 probe read from the device's own
+/proc/version (01_identity.txt) and the one handoff_compile_check/
+voyage-5.13.6.json records as stock_kernel_version.

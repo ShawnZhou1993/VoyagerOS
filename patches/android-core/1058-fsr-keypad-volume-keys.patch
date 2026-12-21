@@ -1,0 +1,96 @@
+From: KV Readom port
+Subject: [PATCH] input: fsr_keypad: report the pads as volume keys, enabled by default
+
+Two changes, both in drivers/input/keyboard/fsr_keypad.c. The driver is built
+as a module (CONFIG_KEYBOARD_FSR=m), so neither the vmlinux nor the stock
+handoff tree is affected: the stock tree gets exactly the two build-tool
+patches scripts/build_all_kv.sh names, and the footprint locks are on
+arch/arm/boot/compressed/head.S, vmlinux.lds.in and the zImage header.
+
+1. init_keymap() maps the four pressure pads to KEY_VOLUMEUP /
+   KEY_VOLUMEDOWN (115/114) instead of KEY_PAGEUP / KEY_PAGEDOWN (104/109).
+
+   The port used to carry a /system/usr/keylayout/fsr_keypad.kl for 104/109,
+   and that file is never loaded on this device. Android 8.1 resolves a
+   keylayout through the .idc's keyboard.layout first, then
+   Vendor_%04x_Product_%04x[_Version_%04x], then the device name, then
+   Generic; /proc/bus/input/devices reports Vendor=0000 Product=0000
+   Version=0000 and there is no /system/usr/idc/fsr_keypad.idc, so the reader
+   lands on Generic.kl. Mapping the pads to 115/114 puts them on a key code
+   the reader already handles without depending on a keylayout being picked
+   up. The pad order is kept: the two left pads stay the "up" pair and the
+   two right pads stay the "down" pair, exactly as 104/109/104/109 was.
+
+   init_keymap() is called at fsr_keypad.c:2236, before the loop at 2268-2272
+   that does __set_bit(g_keypad.kmap[i].keyval, input->keybit), so the two new
+   codes are registered in keybit by the existing code and nothing else has to
+   change. The reporting path reads kmap[].keyval directly (2153, 2164 and
+   clear_keys() at 2009-2012).
+
+   The sysfs key_mapping attribute is deliberately left alone. Its store
+   function calls the init_keymap*() family, which writes keyval and never
+   updates keybit, so a value written there at run time produces events
+   input_handle_event() drops -- which is why the default is changed here and
+   not from user space.
+
+   FSR_NO_REPEAT is 1, so EV_REP is not set and a held pad does not repeat.
+   That is the driver's existing behaviour and this patch does not change it.
+
+2. fsr_keypad_probe() leaves event_enable set to true instead of false.
+
+   event_enable is read at 2151 and 2162 and is false unless something writes
+   it. The only writer is KEYPAD_IOCTL_EVENT_ENABLE on /dev/keypad
+   (1220-1229) and there is no sysfs attribute for it, so an init rc `write`
+   cannot set it. The port shipped a helper that opens /dev/keypad and issues
+   that ioctl, and on the device the helper is refused: it runs in the
+   pw3_init_check domain, /dev/keypad falls to the default
+   u:object_r:device:s0, and no rule grants that domain chr_file
+   { open read write ioctl } on it -- the compiled sepolicy carries no
+   "keypad" or "fsr" type at all. open() returns EACCES, the helper retries
+   for four seconds and exits, and the pads report nothing.
+
+   Setting the default to true removes the dependency on that ioctl
+   entirely, and with it the helper and its init service. The assignment is a
+   plain structure field write in probe(), before request_threaded_irq()
+   (2302) and before fsr_i2c_poweron() (2321), and it is the same field the
+   ioctl sets, so this is not a new code path.
+
+   It is a necessary condition and not a sufficient one. fsr_i2c_poweron()
+   still has to succeed: fsr_disable_irq() at 2309 leaves the interrupt off
+   until it does, and fsr_threaded_irq() returns IRQ_HANDLED while
+   power_state is not FSR_POWERSTATE_ON, so a probe whose power-on fails
+   reports nothing whatever event_enable says.
+
+   The drv26xx haptic feedback is unchanged. It is driven from the same two
+   branches that report the key (2152, 2163), so enabling the events by
+   default enables the vibration with them.
+
+--- a/drivers/input/keyboard/fsr_keypad.c
++++ b/drivers/input/keyboard/fsr_keypad.c
+@@ -1736,13 +1736,13 @@
+ 
+ static void init_keymap(struct fsr_keypad *keypad)
+ {
+-	keypad->kmap[0].keyval = KEY_PAGEUP;
++	keypad->kmap[0].keyval = KEY_VOLUMEUP;
+ 	keypad->kmap[0].state  = FSR_KEY_RELEASED;
+-	keypad->kmap[1].keyval = KEY_PAGEDOWN;
++	keypad->kmap[1].keyval = KEY_VOLUMEDOWN;
+ 	keypad->kmap[1].state  = FSR_KEY_RELEASED;
+-	keypad->kmap[2].keyval = KEY_PAGEUP;
++	keypad->kmap[2].keyval = KEY_VOLUMEUP;
+ 	keypad->kmap[2].state  = FSR_KEY_RELEASED;
+-	keypad->kmap[3].keyval = KEY_PAGEDOWN;
++	keypad->kmap[3].keyval = KEY_VOLUMEDOWN;
+ 	keypad->kmap[3].state  = FSR_KEY_RELEASED;
+ }
+ 
+@@ -2252,7 +2252,7 @@
+ 	g_keypad.repeat.period = FSR_DEF_REPEAT_PERIOD;
+ 	g_keypad.enable_next = true;
+ 	g_keypad.enable_prev = true;
+-	g_keypad.event_enable = false;
++	g_keypad.event_enable = true;
+ 	g_keypad.touch_active = false;
+ 
+ 	if (!FSR_NO_REPEAT)

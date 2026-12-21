@@ -1,0 +1,15 @@
+diff --git a/installer/screens/render_screens.py b/installer/screens/render_screens.py
+index 21dd2ff..7ab9e5d 100644
+--- a/installer/screens/render_screens.py
++++ b/installer/screens/render_screens.py
+@@ -487,8 +487,8 @@ def main():
+     for name in ['manifest', 'profile', 'cjk-font', 'latin-font', 'latin-title-font', 'output']:
+         ap.add_argument('--' + name, type=Path, required=True)
+     a = ap.parse_args()
+-    if platform.node() != 'lima-pw3' or os.geteuid() == 0:
+-        sys.exit('Run as the builder in the build VM.')
++    if os.environ.get('KV_BUILD_HOST') != 'ci' and (platform.node() != 'lima-pw3' or os.geteuid() == 0):
++        sys.exit('Run as the builder in the build VM, or set KV_BUILD_HOST=ci on a runner.')
+     manifest = json.loads(a.manifest.read_text())
+     payload_mb = round(manifest['files']['system']['bytes'] / 1e6)
+     payload_name = manifest['files']['system']['name']

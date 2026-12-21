@@ -1,0 +1,51 @@
+diff --git a/boot/build_entry.py b/boot/build_entry.py
+index 7d61112..cc11944 100644
+--- a/boot/build_entry.py
++++ b/boot/build_entry.py
+@@ -97,14 +97,35 @@ def static_arm(path):
+         sys.exit('not a static ARM executable: ' + str(path))
+ 
+ 
+-def boot_programs(work):
++def boot_programs(work, release):
+     """The restore program (PID 1 after the jump) and the state tool, against this kernel's UAPI headers."""
++    # handoff-init/pw3-handoff-init.c refuses every kernel whose uname().release
++    # is not KERNEL_RELEASE, and the default written in that source is the
++    # Paperwhite 3 Android release. Left alone the restore program skips its
++    # whole work() on a Voyage -- no CPU setup, no PMIC restore, no EPDC module
++    # and no waveform -- and the device reaches Android with the panel in the
++    # state the suspend left it. The device said so in its own log:
++    #   pw3-handoff: BEGIN release=3.0.35-lab126-voyage-android81 uptime=0.45 mounts=111
++    #   pw3-handoff: RESULT skipped: unexpected kernel or mounts
++    # The value is passed here rather than written into the source, because the
++    # source is upstream's and this build never writes it.
++    #
++    # The release is pinned and checked against the kernel this very build
++    # produced. A kernel made with another LOCALVERSION would otherwise give a
++    # restore program that refuses the kernel it was built beside, and the only
++    # place that shows is the device's own log.
++    KV_HANDOFF_RELEASE = '3.0.35-lab126-voyage-android81'
++    if release != KV_HANDOFF_RELEASE:
++        sys.exit('the kernel being jumped into is %s and the restore program is '
++                 'built for %s; it would skip its whole handoff on the device'
++                 % (release, KV_HANDOFF_RELEASE))
+     headers = work / 'uapi'
+     (work / 'headers-build').mkdir()
+     run(['make', '-s', '-C', str(KERNEL_SOURCE), 'O=' + str(work / 'headers-build'), 'ARCH=arm', 'headers_install',
+          'INSTALL_HDR_PATH=' + str(headers)], stdout=subprocess.DEVNULL)
+     flags = [MUSL, '-std=gnu11', '-static', '-Os', '-Wall', '-Wextra', '-Werror', '-isystem', str(headers / 'include'),
+-             '-I', str(HERE / 'handoff-init')]
++             '-I', str(HERE / 'handoff-init'),
++             '-DKERNEL_RELEASE="%s"' % KV_HANDOFF_RELEASE]
+     out = {}
+     for name, source in [('pw3-handoff-init', HERE / 'handoff-init/pw3-handoff-init.c')]:
+         run(flags + [str(source), '-o', str(work / (name + '.unstripped'))])
+@@ -163,7 +184,7 @@ def main():
+     system_modules = sorted((work / 'modules').glob('*.ko'))
+     if not system_modules or any(modules.get(m.name) != m.read_bytes() for m in system_modules):
+         sys.exit('the system image carries kernel modules other than --kernel\'s')
+-    programs = boot_programs(work)
++    programs = boot_programs(work, release)
+ 
+     # The public initramfs: this build's ramdisk with the boot programs, the
+     # EPDC module, and the storage entry's file-based mount table.

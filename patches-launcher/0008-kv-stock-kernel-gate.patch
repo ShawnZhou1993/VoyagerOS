@@ -1,0 +1,63 @@
+diff --git a/boot/devicedata/devicedata.c b/boot/devicedata/devicedata.c
+--- a/boot/devicedata/devicedata.c
++++ b/boot/devicedata/devicedata.c
+@@ -12,17 +12,13 @@
+ #include <sys/stat.h>
+ #include <unistd.h>
+ 
+-/* PW3 (Wario), stock firmware 5.16.2.1.1: its /proc/cmdline, user FAT mount
+- * and the Wi-Fi files its startup script selects (/etc/upstart/wifim; the
+- * running ath6kl_sdio board_data_file parameter names the same file). */
+-const struct dd_profile dd_pw3_5_16_2_1_1 = {
+-    "log_pos_goal=0x8fff0000 console=ttymxc0,115200 ro ip=off quiet video=mxcepdcfb:E60,bpp=8,x_mem=3M",
+-    "/mnt/base-us",
+-    "/opt/ar6k/target/AR6003/hw2.1.1/bin/AR6003_wfo_calfile.bin",
+-    "/opt/ar6k/target/AR6003/hw2.1.1/bin/fw-4.bin",
+-    "3.0.35-lab126",
+-    "#8 PREEMPT Tue Aug 1 12:49:59 UTC 2023",
+-};
++/* The Paperwhite 3 profile that used to stand here is gone. Nothing this port
++ * builds references it any more -- helper.c gates on dd_kv_5_13_6 -- and a
++ * definition left in the object file would carry its stock kernel build string
++ * into the helper the entry ships: the string this port's own gates refuse
++ * (scripts/build-kv-entry.sh [entry 8/8], scripts/make-phase2-package.py), and
++ * the one a Paperwhite 3 would be accepted by. boot/devicedata/tests/ names the
++ * profile and is not built here. */
+ 
+ /* Kindle Voyage, stock firmware 5.13.6. Only the kernel build string differs
+  * from the PW3 profile, and that is the field that makes this gate the KV
+diff --git a/boot/devicedata/devicedata.h b/boot/devicedata/devicedata.h
+--- a/boot/devicedata/devicedata.h
++++ b/boot/devicedata/devicedata.h
+@@ -41,7 +41,6 @@ struct dd_profile {
+     const char *kernel_release;  /* uname -r, and what /proc/version names */
+     const char *kernel_version;  /* uname -v: the build number, date and time */
+ };
+-extern const struct dd_profile dd_pw3_5_16_2_1_1;
+ /* The Kindle Voyage port's own profile; see devicedata.c. */
+ extern const struct dd_profile dd_kv_5_13_6;
+ 
+diff --git a/boot/launcher/helper.c b/boot/launcher/helper.c
+--- a/boot/launcher/helper.c
++++ b/boot/launcher/helper.c
+@@ -656,7 +656,7 @@ int main(int argc, char **argv) {
+     open_screens();
+ #endif
+ #if CHECK_PROFILE == 1
+-    if (strcmp(u.release, "3.0.35-lab126") || strcmp(u.version, "#8 PREEMPT Tue Aug 1 12:49:59 UTC 2023") ||
++    if (strcmp(u.release, "3.0.35-lab126") || strcmp(u.version, "#2 PREEMPT Thu Apr 8 09:39:57 UTC 2021") ||
+         strcmp(u.machine, "armv7l")) {
+         fprintf(stderr, "PW3_FIRST_KERNEL_CHECK_FAIL check=stock_profile errno=%d checks=%u\n", errno, ++checks);
+         /* Not this Kindle, or not this firmware: the same answer the device data
+diff --git a/boot/handoff/stage.c b/boot/handoff/stage.c
+--- a/boot/handoff/stage.c
++++ b/boot/handoff/stage.c
+@@ -530,7 +530,7 @@ static int __init stage_init(void)
+     if(!PWS_PROFILE)return -EOPNOTSUPP;
+ #if PWS_PROFILE == 1
+     if(strcmp(u->release,"3.0.35-lab126") ||
+-       strcmp(u->version,"#8 PREEMPT Tue Aug 1 12:49:59 UTC 2023") ||
++       strcmp(u->version,"#2 PREEMPT Thu Apr 8 09:39:57 UTC 2021") ||
+        strcmp(u->machine,"armv7l") || PHYS_OFFSET!=0x80000000)return -ENOEXEC;
+ #elif PWS_PROFILE == 2
+     if(!strstr(u->release,"-pw3-core-smoke") || PHYS_OFFSET!=0x60000000)return -ENOEXEC;
