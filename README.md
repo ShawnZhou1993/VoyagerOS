@@ -4,9 +4,7 @@
 **云端构建仓**：一条 GitHub Actions 工作流从官方 GPL 内核源码和上游 Readom 载荷出发，
 编译内核、注入本移植的模块与外设配置，并产出三套可直接安装的离线系统包。
 
-> **发布状态**：v0.1 已在 Kindle Voyage 真机完成最终验收（run #23，commit `fbd6367`）。
-> 最新发布二进制镜像产自 GitHub Actions **run #24**，仅将包内入口与系统镜像更名为
-> `VoyagerOS.sh` / `voyageros-system-kv-5.13.6.img.zst`，镜像内容与 run #23 一致。
+> **发布状态**：v0.1 已在 Kindle Voyage 真机完成最终验收。
 > 详见 [`docs/RELEASE_NOTES_v0.1.md`](docs/RELEASE_NOTES_v0.1.md)。
 
 ## 适用前提
@@ -17,7 +15,7 @@
 |---|---|
 | 机型 | Kindle Voyage（第 7 代，Wario 平台 / `icewine`） |
 | 原厂固件 | `5.13.6` |
-| 越狱 | 已越狱并安装支持 sh_integration 的 Universal Hotfix（让书库能识别并点击运行 documents/ 下的 .sh 脚本；不强制要求安装 KUAL 或 MRPI）。如果拷入 VoyagerOS.sh 后书库不显示入口，请先安装或重新运行一次新版 Universal Hotfix。 |
+| 越狱 | 已越狱并安装支持 `sh_integration` 的 Universal Hotfix（让书库能识别并点击运行 `documents/` 下的 `.sh` 脚本；不强制要求安装 KUAL 或 MRPI）。如果拷入 `VoyagerOS.sh` 后书库不显示入口，请先安装或重新运行一次新版 Universal Hotfix。 |
 
 不满足任意一条请不要安装：其它机型、其它固件版本没有做过任何验证。
 
@@ -38,8 +36,7 @@
 
 - **原厂压感边框翻页** —— 两侧压力感应按键继续可用，被映射为 Android 音量键
   （`VOLUME_UP` / `VOLUME_DOWN`），由阅读 App 的音量键翻页功能接管。
-- **16 ms 清脆点震反馈** —— 每次按压触发一次线性马达点震（硬件为压电致动器，
-  由 TI DRV2667 驱动）：187.5 Hz、200/255 满幅、3 个周期 = 16.0 ms，震完立即停止。
+- **16 ms 清脆点震反馈** —— 每次按压触发一次压电马达点震（TI DRV2667 驱动）：187.5 Hz、200/255 满幅、3 个周期 = 16.0 ms，震完立即停止。
   波形在开机时一次性刷入芯片 RAM，按压时只写一次 GO 位。
 - **EPDC 5 项快刷调优** —— `debug.pw3.epdc.direct_percent` / `move_percent` /
   `page_percent` / `settle_ms` / `full_every` 在 `post-fs-data` 阶段写入，
@@ -52,7 +49,7 @@
 
 ### 首次安装
 
-1. 1. 从 [Releases](https://github.com/ShawnZhou1993/VoyagerOS/releases/latest) 页面下载对应版本的压缩包（`voyageros-v0.1-kv5136-ultra.zip` / `-fast.zip` / `-balanced.zip`），解压到电脑上。，解压到电脑上。
+1. 从 [Releases](https://github.com/ShawnZhou1993/VoyagerOS/releases/latest) 页面下载对应版本的压缩包（`voyageros-v0.1-kv5136-ultra.zip` / `-fast.zip` / `-balanced.zip`），解压到电脑上。
 2. 在 Kindle 上退出到原厂系统，用 USB 连接电脑。
 3. 删除设备上旧的 `android/system.img`、`android/state` 以及旧的
    `android/data.img`（首次安装没有个人数据；如果之前装过且想保留数据，见下方"跨版本切换"）。
@@ -99,7 +96,7 @@
 - 本镜像**基于开源源码构建**，**不含任何亚马逊私有固件文件**。内核源码来自亚马逊
   官方公开的 GPL 归档，补丁系列与移植代码由本仓库作者编写。
 - 本仓库自身不接触任何设备：没有刷机、没有写入 boot 数据、没有任何设备访问。
-  产物只是Releases里的文件。
+  产物仅为 Releases 页面提供的离线安装包。
 
 ## 仓库结构
 
